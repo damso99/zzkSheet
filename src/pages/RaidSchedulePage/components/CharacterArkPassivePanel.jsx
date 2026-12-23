@@ -5,7 +5,8 @@ const SECTION_ORDER = ["진화", "깨달음", "도약"];
 export default function CharacterArkPassivePanel({ arkPassive = {}, styles }) {
   const sections = Array.isArray(arkPassive.sections) ? arkPassive.sections : [];
 
-  if (!sections.length) {
+  const styleChoices = Array.isArray(arkPassive.styles) ? arkPassive.styles : [];
+  if (!sections.length && !styleChoices.length) {
     return <p className={styles.modalEmpty}>정보 없음</p>;
   }
 
@@ -18,20 +19,29 @@ export default function CharacterArkPassivePanel({ arkPassive = {}, styles }) {
           <p className={styles.modalSubtitle}>Ark Passive</p>
           <h3>{displayValue(arkPassive.title || "아크 패시브")}</h3>
         </div>
-        <span className={arkPassive.isArkPassive ? styles.arkStateBadge : styles.arkStateBadgeMuted}>
+        {typeof arkPassive.isArkPassive === "boolean" ? <span className={arkPassive.isArkPassive ? styles.arkStateBadge : styles.arkStateBadgeMuted}>
           {arkPassive.isArkPassive ? "활성" : "비활성"}
-        </span>
+        </span> : null}
       </header>
 
+      {styleChoices.length ? <div className={styles.arkPassiveRowList}>
+        {styleChoices.map((style, index) => (
+          <div key={`${style.name}-${index}`} className={styles.arkPassiveRow} title={style.tooltip}>
+            <img className={styles.arkPassiveRowIcon} src={style.icon || CHARACTER_PLACEHOLDER_IMAGE} alt="" onError={replaceWithPlaceholder} />
+            <strong className={styles.arkPassiveRowName}>{style.name}</strong>
+            <span>{style.learned ? "습득" : "미습득"}</span>
+          </div>
+        ))}
+      </div> : null}
       <div className={styles.arkPassiveCardGrid}>
-        {SECTION_ORDER.map((sectionName) => {
+        {[...new Set([...SECTION_ORDER, ...sections.map(section => section.name)])].map((sectionName) => {
           const section = sectionMap.get(normalizeSectionName(sectionName));
           return (
             <article key={sectionName} className={styles.arkPassiveCard}>
               <header className={styles.arkPassiveCardHeader}>
                 <div>
                   <h4>{sectionName}</h4>
-                  <span>{normalizeNumber(section?.value)}P</span>
+                  {section?.value != null && section.value !== "" && section.value !== "정보 없음" ? <span>{normalizeNumber(section.value)}P</span> : null}
                 </div>
               </header>
 

@@ -6,7 +6,8 @@ export function normalizeCharacterDetail(payload = {}) {
   const summary = armory.summary || {};
   const profileSource = armory.profile || summary.ArmoryProfile || payload.character || {};
   const equipment = normalizeEquipment(armory.equipment || summary.ArmoryEquipment);
-  const skills = normalizeSkills(armory.combatSkills || summary.ArmorySkills);
+  const rawSkills = armory.combatSkills || summary.ArmorySkills;
+  const skills = normalizeSkills(rawSkills);
   const engravingsSource = armory.engravings || summary.ArmoryEngraving;
   const arkPassiveSource = armory.arkPassive || armory.arkpassive || summary.ArmoryArkPassive;
   const arkGridSource = armory.arkGrid || armory.arkgrid || summary.ArmoryArkGrid;
@@ -17,7 +18,7 @@ export function normalizeCharacterDetail(payload = {}) {
   return {
     profile: normalizeProfile(profileSource, payload.characterName, { equipment, armory }),
     equipment,
-    gems: normalizeGems(armory.gems || summary.ArmoryGem, skills),
+    gems: normalizeSkillGems(rawSkills, armory.gems || summary.ArmoryGem, skills),
     engravings,
     arkPassive,
     arkGrid,
@@ -98,12 +99,31 @@ function normalizeEquipment(equipment) {
         quality: displayValue(
           item.Quality !== "" && item.Quality != null ? item.Quality : findDeepValue(tooltipObject, "qualityValue"),
         ),
-        enhancement: extractEnhancement(item.Name),
+        enhancement: item.EnhanceLevel ?? extractEnhancement(item.Name),
+        enhancementTier: item.EnhanceTier ?? null,
+        enchantLevel: item.EnchantLevel ?? null,
         options: getEquipmentOptions({ category, name, type, tooltipLines }),
         abilityStone: isStone ? parseAbilityStoneDetail(abilityStoneLines, { name, icon }) : null,
         orb: isOrbItem ? parseOrbDetail(tooltipLines, { name, icon }) : null,
       };
     });
+}
+
+function normalizeSkillGems(rawSkills, legacyGems, skills) {
+  const entries = asArray(rawSkills);
+  if (!entries.some(skill => Object.hasOwn(skill, "DamageGem") || Object.hasOwn(skill, "HasteGem"))) {
+    return normalizeGems(legacyGems, skills);
+  }
+  return entries.flatMap(skill => [
+    [skill.DamageGem, "데미지"], [skill.HasteGem, "쿨감"],
+  ].filter(([gem]) => gem?.Name).map(([gem, effectType]) => {
+    const skillName = stripHtml(skill.Name);
+    return {
+      name: displayValue(stripHtml(gem.Name)), icon: normalizeIconUrl(gem.Icon),
+      level: displayValue(gem.Level ?? extractGemLevel(gem.Name)), skillName, effectType,
+      effect: formatGemEffect({ effectType, skillName }),
+    };
+  }));
 }
 
 function normalizeGems(gemsPayload, skills = []) {
@@ -135,7 +155,8 @@ function normalizeGems(gemsPayload, skills = []) {
 
 function normalizeEngravings(engravingsPayload, armory = {}) {
   const primaryItems = asArray(engravingsPayload?.Engravings);
-  const rawItems = primaryItems.length ? primaryItems : asArray(engravingsPayload?.ArkPassiveEffects);
+  const rawItems = Array.isArray(engravingsPayload?.Effects) ? engravingsPayload.Effects :
+    (primaryItems.length ? primaryItems : asArray(engravingsPayload?.ArkPassiveEffects));
 
   const normalizedItems = rawItems.map((engraving) => normalizeEngravingItem(engraving, "??? ???"));
 
@@ -150,11 +171,18 @@ function normalizeEngravings(engravingsPayload, armory = {}) {
 function normalizeArkPassive(arkPassivePayload) {
   const points = asArray(arkPassivePayload?.Points).map((point) => normalizeArkPassivePoint(point));
   const effects = asArray(arkPassivePayload?.Effects).map((effect) => normalizeArkPassiveEffect(effect));
-  const sections = buildArkPassiveSections(points, effects);
+  const modern = Array.isArray(arkPassivePayload?.Stats) || Array.isArray(arkPassivePayload?.Styles);
+  const sections = buildArkPassiveSections(modern ? asArray(arkPassivePayload.Stats).map(stat =>
+    normalizeArkPassivePoint({ ...stat, Value: stat.Point, Tooltip: stat.ToolTip })) : points, effects);
+  const styles = asArray(arkPassivePayload?.Styles).map(style => ({
+    name: displayValue(stripHtml(style.Name)), icon: normalizeIconUrl(style.Icon),
+    tooltip: toPlainTooltip(style.Tooltip), learned: style.IsLearned === true,
+  }));
 
   return {
     title: displayValue(arkPassivePayload?.Title),
-    isArkPassive: Boolean(arkPassivePayload?.IsArkPassive),
+    isArkPassive: modern ? null : (arkPassivePayload?.IsArkPassive ?? null),
+    styles,
     points,
     effects,
     sections,
@@ -425,6 +453,7 @@ function normalizeEngravingItem(engraving, fallbackDescription, iconMap = new Ma
     Level: displayValue(engraving.Level || engraving.level || level),
     level,
     abilityStoneLevel,
+    enhanceLevel: engraving.EnhanceLevel ?? null,
     Grade: displayValue(engraving.Grade || engraving.grade),
     grade,
     Description: stripHtml(engraving.Description || engraving.description || fallbackDescription),
@@ -585,7 +614,7 @@ function isExcludedEquipment(item) {
 
 function getEquipmentCategory(type, name) {
   const text = `${type} ${name}`;
-  if (/^(?:보구|성물|인장)$/.test(type.trim())) return "accessory";
+  if (/^(?:보구|성물|인장|Sigil|Holy Relic)$/.test(type.trim())) return "accessory";
   if (/팔찌/.test(text)) return "bracelet";
   if (/목걸이|귀걸이|반지|어빌리티\s*스톤|스톤/.test(text)) return "accessory";
   return "gear";

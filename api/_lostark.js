@@ -12,8 +12,6 @@ const CHARACTER_ENDPOINTS = {
   engravings: "engravings",
   arkPassive: "arkpassive",
   arkGrid: "arkgrid",
-  cards: "cards",
-  gems: "gems",
 };
 
 export function sendJson(response, status, body) {

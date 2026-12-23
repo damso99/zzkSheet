@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import CharacterArkGridPanel from "./CharacterArkGridPanel.jsx";
 import CharacterArkPassivePanel from "./CharacterArkPassivePanel.jsx";
-import CharacterCardSet from "./CharacterCardSet.jsx";
 import CharacterEquipmentGrid from "./CharacterEquipmentGrid.jsx";
 import CharacterGemGrid from "./CharacterGemGrid.jsx";
 import CharacterProfileHeader from "./CharacterProfileHeader.jsx";
 import CharacterSkillList from "./CharacterSkillList.jsx";
 import { normalizeCharacterDetail } from "../utils/characterParser.js";
 
-const CHARACTER_DETAIL_CACHE_VERSION = "compact-ark-tabs-v12";
+const CHARACTER_DETAIL_CACHE_VERSION = "compact-ark-tabs-v13";
 const CHARACTER_DETAIL_CACHE_TTL_MS = 5 * 60 * 1000;
 const characterDetailCache = new Map();
 const characterDetailInFlight = new Map();
@@ -19,7 +18,6 @@ const DETAIL_TABS = [
   { key: "gems", label: "보석" },
   { key: "arkPassive", label: "아크 패시브" },
   { key: "arkGrid", label: "아크 그리드" },
-  { key: "cards", label: "카드" },
   { key: "skills", label: "스킬" },
 ];
 
@@ -184,10 +182,6 @@ function renderTabPanel(activeTab, detail, styles) {
 
   if (activeTab === "arkGrid") {
     return <CharacterArkGridPanel arkGrid={detail.arkGrid} styles={styles} />;
-  }
-
-  if (activeTab === "cards") {
-    return <CharacterCardSet cards={detail.cards} styles={styles} />;
   }
 
   return <CharacterSkillList skills={detail.skills} styles={styles} />;

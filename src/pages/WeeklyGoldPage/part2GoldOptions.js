@@ -51,7 +51,7 @@ export function parseRosterCharacters(characters) {
 export function parsePart2GoldOptions(dataset) {
   if (dataset?.ruleset !== PART2_RULESET || !Array.isArray(dataset?.rows) ||
       typeof dataset.source !== "string" ||
-      !/^https:\/\/(?:lostark\.game\.onstove\.com|www\.inven\.co\.kr)\//.test(dataset.source)) return [];
+      !/^https:\/\/(?:(?:cdn-)?lostark\.game\.onstove\.com|www\.inven\.co\.kr)\//.test(dataset.source)) return [];
   const records = new Map();
   const duplicated = new Set();
   for (const row of dataset.rows) {

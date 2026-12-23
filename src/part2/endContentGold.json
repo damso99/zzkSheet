@@ -1,5 +1,176 @@
 {
   "ruleset": "2026-12-23-part2",
-  "source": "",
-  "rows": []
+  "source": "https://cdn-lostark.game.onstove.com/uploadfiles/97f8fbe1de1f40a4ad8fd25d347c96f4.html",
+  "rows": [
+    {
+      "raidName": "지평의 성당",
+      "mode": "동료",
+      "difficulty": "노말",
+      "minLevel": 1700,
+      "minCombatPower": 1000,
+      "tradableGold": 0,
+      "boundGold": 30000,
+      "bonusCost": 9600
+    },
+    {
+      "raidName": "지평의 성당",
+      "mode": "동료",
+      "difficulty": "하드",
+      "minLevel": 1715,
+      "minCombatPower": 2350,
+      "tradableGold": 0,
+      "boundGold": 40000,
+      "bonusCost": 12800
+    },
+    {
+      "raidName": "지평의 성당",
+      "mode": "동료",
+      "difficulty": "마스터",
+      "minLevel": 1740,
+      "minCombatPower": 3900,
+      "tradableGold": 0,
+      "boundGold": 50000,
+      "bonusCost": 16000
+    },
+    {
+      "raidName": "지평의 성당",
+      "mode": "파티",
+      "difficulty": "하드",
+      "minLevel": 1715,
+      "minCombatPower": 2350,
+      "tradableGold": 0,
+      "boundGold": 40000,
+      "bonusCost": 12800
+    },
+    {
+      "raidName": "지평의 성당",
+      "mode": "파티",
+      "difficulty": "마스터",
+      "minLevel": 1740,
+      "minCombatPower": 3900,
+      "tradableGold": 0,
+      "boundGold": 50000,
+      "bonusCost": 16000
+    },
+    {
+      "raidName": "고통의 마녀, 세르카",
+      "mode": "동료",
+      "difficulty": "노말",
+      "minLevel": 1700,
+      "minCombatPower": 1250,
+      "tradableGold": 0,
+      "boundGold": 30000,
+      "bonusCost": 9600
+    },
+    {
+      "raidName": "고통의 마녀, 세르카",
+      "mode": "동료",
+      "difficulty": "하드",
+      "minLevel": 1715,
+      "minCombatPower": 2650,
+      "tradableGold": 0,
+      "boundGold": 42000,
+      "bonusCost": 13440
+    },
+    {
+      "raidName": "고통의 마녀, 세르카",
+      "mode": "동료",
+      "difficulty": "마스터",
+      "minLevel": 1740,
+      "minCombatPower": 4400,
+      "tradableGold": 0,
+      "boundGold": 50000,
+      "bonusCost": 16000
+    },
+    {
+      "raidName": "고통의 마녀, 세르카",
+      "mode": "파티",
+      "difficulty": "하드",
+      "minLevel": 1715,
+      "minCombatPower": 2650,
+      "tradableGold": 10500,
+      "boundGold": 31500,
+      "bonusCost": 13440
+    },
+    {
+      "raidName": "고통의 마녀, 세르카",
+      "mode": "파티",
+      "difficulty": "마스터",
+      "minLevel": 1740,
+      "minCombatPower": 4400,
+      "tradableGold": 25000,
+      "boundGold": 25000,
+      "bonusCost": 16000
+    },
+    {
+      "raidName": "고통의 마녀, 세르카",
+      "mode": "파티",
+      "difficulty": "나이트메어",
+      "minLevel": 1765,
+      "minCombatPower": 6900,
+      "tradableGold": 48000,
+      "boundGold": 16000,
+      "bonusCost": 20480
+    },
+    {
+      "raidName": "죽음의 계율자, 벨가르딘",
+      "mode": "동료",
+      "difficulty": "노말",
+      "minLevel": 1715,
+      "minCombatPower": 2000,
+      "tradableGold": 0,
+      "boundGold": 40000,
+      "bonusCost": 12800
+    },
+    {
+      "raidName": "죽음의 계율자, 벨가르딘",
+      "mode": "동료",
+      "difficulty": "하드",
+      "minLevel": 1740,
+      "minCombatPower": 3400,
+      "tradableGold": 0,
+      "boundGold": 50000,
+      "bonusCost": 16000
+    },
+    {
+      "raidName": "죽음의 계율자, 벨가르딘",
+      "mode": "동료",
+      "difficulty": "마스터",
+      "minLevel": 1765,
+      "minCombatPower": 5700,
+      "tradableGold": 0,
+      "boundGold": 62000,
+      "bonusCost": 19840
+    },
+    {
+      "raidName": "죽음의 계율자, 벨가르딘",
+      "mode": "파티",
+      "difficulty": "하드",
+      "minLevel": 1740,
+      "minCombatPower": 3400,
+      "tradableGold": 25000,
+      "boundGold": 25000,
+      "bonusCost": 16000
+    },
+    {
+      "raidName": "죽음의 계율자, 벨가르딘",
+      "mode": "파티",
+      "difficulty": "마스터",
+      "minLevel": 1765,
+      "minCombatPower": 5700,
+      "tradableGold": 46500,
+      "boundGold": 15500,
+      "bonusCost": 19840
+    },
+    {
+      "raidName": "죽음의 계율자, 벨가르딘",
+      "mode": "파티",
+      "difficulty": "나이트메어",
+      "minLevel": 1790,
+      "minCombatPower": 8800,
+      "tradableGold": 75000,
+      "boundGold": 0,
+      "bonusCost": 24000
+    }
+  ]
 }

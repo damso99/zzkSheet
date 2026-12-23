@@ -25,6 +25,7 @@ test("armory and roster distinguish temporary invalid data from empty results", 
   let count = 0;
   t.mock.method(globalThis, "fetch", async (url) => {
     count += 1;
+    assert.doesNotMatch(url, /\/(?:gems|cards)$/);
     if (phase === "network") throw new Error("offline");
     if (phase === "missing") return Response.json(null);
     if (phase === "summary-only" && url.endsWith("/profiles")) throw new Error("offline");
@@ -33,27 +34,27 @@ test("armory and roster distinguish temporary invalid data from empty results", 
     if (url.endsWith("/siblings")) return Response.json([]);
     if (url.endsWith("/profiles")) return Response.json({ CharacterName: "Fixture" });
     if (url.endsWith("/Fixture")) return Response.json({ ArmoryProfile: { CharacterName: "Fixture" } });
-    if (phase === "partial" && url.endsWith("/gems")) return Response.json({}, { status: 429 });
+    if (phase === "partial" && url.endsWith("/combat-skills")) return Response.json({}, { status: 429 });
     return Response.json(null);
   });
 
   const path = "/api/lostark/characters/Fixture";
   const [partial, same] = await Promise.all([invoke(armory, path), invoke(armory, path)]);
-  assert.equal(count, 10);
+  assert.equal(count, 8);
   assert.equal(same.status, 200);
   assert.equal(partial.body.armory.profile.CharacterName, "Fixture");
-  assert.equal(partial.body.errors.gems.status, 429);
+  assert.equal(partial.body.errors.combatSkills.status, 429);
   assert.equal(partial.body.cache.ttlMs, 0);
   assert.equal(partial.headers["vercel-cdn-cache-control"], "no-store");
 
   phase = "valid";
   const recovered = await invoke(armory, path);
-  assert.equal(recovered.body.armory.gems, null);
+  assert.equal(recovered.body.armory.combatSkills, null);
   assert.deepEqual(recovered.body.errors, {});
   assert.equal(recovered.body.cache.hit, false);
-  assert.equal(count, 20);
+  assert.equal(count, 16);
   assert.equal((await invoke(armory, path)).body.cache.hit, true);
-  assert.equal(count, 20);
+  assert.equal(count, 16);
   assert.deepEqual((await invoke(roster, "/api/roster?name=Fixture")).body.characters, []);
 
   phase = "invalid";

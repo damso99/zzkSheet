@@ -1,7 +1,7 @@
 # Stick Over Flow · 2026-12-23 2부 호환 준비
 - 기존 기능 수정만: 주간 골드, 일정 파싱, 쌀산기 안내, 원정대/캐릭터 상세 응답 처리.
 - 브랜치 `fix/loa-part2-2026-12-23`만 변경. Vercel 자동 배포를 이 브랜치에 한해 차단. main, Google Sheets, 디스코드 및 기존 크론은 그대로 둔다.
-- 기준: [12/23 공식 패치노트 전문(인벤 게시본)](https://www.inven.co.kr/board/lostark/4820/9760), [OpenAPI 변경 이력](https://developer-lostark.game.onstove.com/changelog).
+- 기준: [12/23 공식 패치노트](https://lostark.game.onstove.com/News/Notice/Views/13623), [OpenAPI 변경 이력](https://developer-lostark.game.onstove.com/changelog).
 
 ## 적용·검증 범위
 | 기존 기능 | 2부 대응 |
@@ -14,11 +14,11 @@
 | 캐릭터 | 기존 장비 목록에서 신규 장비 항목을 숨기지 않고 누락된 품질/룬을 표시하지 않는다. 부분 응답에서 프로필이 유효하면 보존하지만 정상 캐시에는 넣지 않는다. |
 
 ## 공식 보상표 적용
-`src/part2/endContentGold.json`만 갱신한다. 공식 노트가 안내한 ‘2부 엔드 콘텐츠 입장 조건 및 골드 보상 조정 안내’ 페이지를 우선 확인한다. 출시 직전 공개된 패치노트는 링크 문서가 12:00 KST 점검 종료 뒤 열릴 수 있다고 안내했다. 구시트에는 구버전 수치가 있으므로 폴백하지 않는다.
+[공식 입장 조건 및 골드 보상표](https://cdn-lostark.game.onstove.com/uploadfiles/97f8fbe1de1f40a4ad8fd25d347c96f4.html)의 17개 조합을 `src/part2/endContentGold.json`에 반영했다. 1·2관문을 합산했다. 괄호의 귀속 골드는 표의 총골드에 포함되므로 거래 가능 골드는 관문별 총액에서 귀속분을 뺀 값이다. 더보기는 별도 비용으로 합산한다. 구시트 값으로 폴백하지 않는다.
 - `ruleset`: `2026-12-23-part2`, `source`: 공식 표의 URL (공식 전문을 그대로 게시한 대체 출처는 허용).
 - `rows`: 콘텐츠/모드/난이도당 1행, `raidName`, `mode`, `difficulty`, `minLevel`, `minCombatPower`, `tradableGold`, `boundGold`, `bonusCost`. 관문별 값은 동일 모드·난이도 최대 전 관문 기준으로 유통·귀속을 따로 합산한다.
 - 공식값이 없는 항목은 `null`; 확인된 0은 숫자 0. 유통/귀속이 미확인인 행은 계산하지 않는다. 입장 전투력이 원정대 API 응답에 없으면 자동 추천하지 않고, 사용자가 선택한 항목은 입장 조건 미확인으로 표시한다.
-- 공식 OpenAPI 응답에서 2부 새 필드가 확인되기 전에는 이름을 추정하지 않는다. 신규 장비 표시는 기존 `Type`/ `Name` 표현을 사용한 합성 자료로 확인했으며 실제 서비스 스키마와 별개다.
+- OpenAPI V11 공개 스키마에 맞춰 삭제된 카드·보석 엔드포인트 호출을 제거했다. 보석은 스킬 응답, 각인은 Effects, 아크 패시브는 Styles·Stats를 사용하며 장비 성장 수치를 읽는다. 실제 캐릭터 API 호출 대신 공개 스키마 기반 응답으로 검증했다.
 
 ## 배포 전 확인
 ```sh

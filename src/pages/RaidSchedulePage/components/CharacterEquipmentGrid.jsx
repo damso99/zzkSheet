@@ -87,6 +87,8 @@ function NormalEquipmentCard({ item, styles }) {
           <span>{displayValue(item.grade)}</span>
           {shouldShowQuality ? <span>품질 {quality}</span> : null}
           {item.enhancement ? <span>강화 {item.enhancement}</span> : null}
+          {item.enhancementTier > 0 ? <span>강화 등급 {item.enhancementTier}</span> : null}
+          {item.enchantLevel > 0 ? <span>마력 주입 {item.enchantLevel}</span> : null}
         </div>
 
         {item.options?.length ? (

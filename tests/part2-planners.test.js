@@ -90,3 +90,41 @@ test("existing equipment list retains Part 2 items with the legacy JSON shape an
   assert.equal(equipment.find(x => x.type === "인장").category, "accessory");
   assert.equal(equipment.find(x => x.type === "완갑").quality, EMPTY_TEXT);
 });
+
+test("official 2부 dataset enables 17 tiers and keeps bound, tradable and paid gold separate", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const data = JSON.parse(await readFile(new URL("../src/part2/endContentGold.json", import.meta.url), "utf8"));
+  const options = parsePart2GoldOptions(data);
+  assert.equal(options.length, 17);
+  assert.deepEqual(parsePart2GoldOptions({...data, source: data.source.replace("/uploadfiles/", ".invalid/uploadfiles/")}), []);
+  const find = (raid, mode, tier) => options.find(o => o.raidName === raid && o.mode === mode && o.difficulty === tier);
+  const values = o => [o.minLevel, o.minCombatPower, o.tradableGold, o.boundGold, o.totalGold, o.bonusCost];
+  assert.deepEqual(values(find("지평의 성당", "파티", "마스터")), [1740, 3900, 0, 50000, 50000, 16000]);
+  assert.deepEqual(values(find("세르카", "파티", "하드")), [1715, 2650, 10500, 31500, 42000, 13440]);
+  assert.deepEqual(values(find("세르카", "파티", "나이트메어")), [1765, 6900, 48000, 16000, 64000, 20480]);
+  assert.deepEqual(values(find("벨가르딘", "파티", "나이트메어")), [1790, 8800, 75000, 0, 75000, 24000]);
+  const night = find("벨가르딘", "파티", "나이트메어");
+  assert.equal(classifyEntry({levelValue: 1790, combatPower: 8799}, night), "ineligible");
+  assert.equal(classifyEntry({levelValue: 1790, combatPower: 8800}, night), "eligible");
+  assert.deepEqual(getOptimalRaidSelection({levelValue: 1790, combatPower: 8800}, options), [night.id, find("세르카", "파티", "나이트메어").id]);
+});
+
+test("public OpenAPI v11 fields keep character details working without removed endpoints", async () => {
+  const { normalizeCharacterDetail } = await import("../src/pages/RaidSchedulePage/utils/characterParser.js");
+  const normalized = normalizeCharacterDetail({ armory: {
+    equipment: [{ Type: "성물", Name: "표본 성물", EnhanceLevel: 11, EnhanceTier: 2, EnchantLevel: 5 }],
+    combatSkills: [
+      { Name: "용출권", Level: 14, DamageGem: { Name: "광휘", Level: 8 }, HasteGem: { Name: "광휘", Level: 7 } },
+      { Name: "미장착", Level: 1, DamageGem: null, HasteGem: null },
+    ],
+    engravings: { Effects: [{ Name: "원한", Grade: "유물", Level: 4, EnhanceLevel: 2 }] },
+    arkPassive: { Styles: [{ Name: "일격", IsLearned: true }], Stats: [{ Name: "진화", Point: 80 }] },
+  } });
+  assert.deepEqual(normalized.gems.map(g => [g.skillName, g.level, g.effectType]), [["용출권", "8", "데미지"], ["용출권", "7", "쿨감"]]);
+  assert.equal(normalized.engravings[0].enhanceLevel, 2);
+  assert.equal(normalized.equipment[0].enhancement, 11);
+  assert.equal(normalized.equipment[0].enchantLevel, 5);
+  assert.equal(normalized.arkPassive.styles[0].learned, true);
+  assert.equal(normalized.arkPassive.sections[0].value, "80");
+  assert.equal(normalized.arkPassive.isArkPassive, null);
+});
