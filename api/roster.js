@@ -21,13 +21,21 @@ export default async function handler(request, response) {
   const apiUrl = `https://developer-lostark.game.onstove.com/characters/${encodeURIComponent(characterName)}/siblings`;
 
   try {
-    const { body, response: apiResponse } = await fetchLostarkJson(apiUrl, lostarkApiKey);
+    const { body, response: apiResponse, validJson } = await fetchLostarkJson(apiUrl, lostarkApiKey);
 
     if (!apiResponse.ok) {
       sendJson(response, apiResponse.status, {
         error: "Lost Ark OpenAPI request failed.",
         detail: body,
       });
+      return;
+    }
+
+    if (!validJson || (body !== null && (!Array.isArray(body) || body.some(
+      (entry) => typeof entry?.CharacterName !== "string" || !entry.CharacterName.trim(),
+    )))) {
+      response.setHeader("Cache-Control", "no-store");
+      sendJson(response, 502, { error: "Unexpected Lost Ark OpenAPI roster response." });
       return;
     }
 

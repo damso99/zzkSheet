@@ -23,7 +23,7 @@ export default function AuctionBidSidebar() {
     <aside className={styles.sidebar} aria-labelledby="auction-sidebar-title">
       <div className={styles.header}>
         <div>
-          <p className={styles.eyebrow}>쌀산기</p>
+          <p id="auction-sidebar-title" className={styles.eyebrow}>쌀산기 · 입찰 가능 콘텐츠용</p>
         </div>
       </div>
 

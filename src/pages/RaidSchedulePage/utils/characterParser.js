@@ -585,6 +585,7 @@ function isExcludedEquipment(item) {
 
 function getEquipmentCategory(type, name) {
   const text = `${type} ${name}`;
+  if (/^(?:보구|성물|인장)$/.test(type.trim())) return "accessory";
   if (/팔찌/.test(text)) return "bracelet";
   if (/목걸이|귀걸이|반지|어빌리티\s*스톤|스톤/.test(text)) return "accessory";
   return "gear";

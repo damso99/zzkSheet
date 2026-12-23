@@ -8,7 +8,7 @@ import CharacterProfileHeader from "./CharacterProfileHeader.jsx";
 import CharacterSkillList from "./CharacterSkillList.jsx";
 import { normalizeCharacterDetail } from "../utils/characterParser.js";
 
-const CHARACTER_DETAIL_CACHE_VERSION = "compact-ark-tabs-v11";
+const CHARACTER_DETAIL_CACHE_VERSION = "compact-ark-tabs-v12";
 const CHARACTER_DETAIL_CACHE_TTL_MS = 5 * 60 * 1000;
 const characterDetailCache = new Map();
 const characterDetailInFlight = new Map();
@@ -88,12 +88,12 @@ export default function CharacterDetailModal({ characterName, onClose, styles })
           characterName: normalizedName,
           signal: controller.signal,
         });
-        characterDetailCache.set(cacheKey, {
+        if (!parsedDetail.warnings.length) characterDetailCache.set(cacheKey, {
           createdAt: Date.now(),
           version: CHARACTER_DETAIL_CACHE_VERSION,
           detail: parsedDetail,
         });
-        setDetail(parsedDetail);
+        if (!controller.signal.aborted) setDetail(parsedDetail);
       } catch (error) {
         if (controller.signal.aborted) return;
         if (!cachedDetail?.detail) {
@@ -229,18 +229,18 @@ async function fetchCharacterDetail({ cacheKey, characterName, signal }) {
       throw new Error(buildErrorMessage(payload, response.status));
     }
 
+    if (!payload?.armory?.profile?.CharacterName && !payload?.armory?.summary?.ArmoryProfile?.CharacterName) {
+      throw new Error("캐릭터 정보를 일시적으로 불러올 수 없습니다.");
+    }
+
     return normalizeCharacterDetail(payload);
-  })();
+  })().finally(() => {
+    if (characterDetailInFlight.get(cacheKey) === promise) characterDetailInFlight.delete(cacheKey);
+  });
 
   characterDetailInFlight.set(cacheKey, promise);
 
-  try {
-    return await withAbortSignal(promise, signal);
-  } finally {
-    if (characterDetailInFlight.get(cacheKey) === promise) {
-      characterDetailInFlight.delete(cacheKey);
-    }
-  }
+  return withAbortSignal(promise, signal);
 }
 
 function withAbortSignal(promise, signal) {

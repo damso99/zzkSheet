@@ -28,7 +28,7 @@ export default function CharacterEquipmentGrid({ equipment = [], engravings = []
           ) : null}
         </div>
         <div className={styles.equipmentSideColumn}>
-          <EquipmentSection title="악세서리" items={accessoryItems} styles={styles} emptyMessage="악세서리 정보 없음" />
+          <EquipmentSection title={accessoryItems.some((item) => /^(?:보구|성물|인장)$/.test(item.type)) ? "장신구 · 보구" : "장신구"} items={accessoryItems} styles={styles} emptyMessage="장신구 정보 없음" />
           <EquipmentSection title="팔찌" items={braceletItems} styles={styles} emptyMessage="팔찌 정보 없음" />
         </div>
       </div>
@@ -73,7 +73,9 @@ function EquipmentCard({ item, styles }) {
 
 function NormalEquipmentCard({ item, styles }) {
   const isAccessoryOption = isAccessoryItem(item);
-  const shouldShowQuality = !isAbilityStoneItem(item) && item.category !== "bracelet";
+  const quality = String(item.quality ?? "").trim();
+  const shouldShowQuality = /^\d+$/.test(quality) && Number(quality) <= 100 &&
+    !isAbilityStoneItem(item) && item.category !== "bracelet";
 
   return (
     <article className={styles.equipmentCard}>
@@ -83,7 +85,7 @@ function NormalEquipmentCard({ item, styles }) {
         <div className={styles.itemBadges}>
           <span>{displayValue(item.type)}</span>
           <span>{displayValue(item.grade)}</span>
-          {shouldShowQuality ? <span>품질 {displayValue(item.quality)}</span> : null}
+          {shouldShowQuality ? <span>품질 {quality}</span> : null}
           {item.enhancement ? <span>강화 {item.enhancement}</span> : null}
         </div>
 

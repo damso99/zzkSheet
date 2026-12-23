@@ -3,7 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getLostarkCharacterBundle } from "./api/_lostark.js";
+import handleRoster from "./api/roster.js";
+import handleArmory from "./api/lostark/characters/[characterName].js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const distDir = join(__dirname, "dist");
@@ -35,8 +36,13 @@ createServer(async (request, response) => {
     return;
   }
 
+  if (url.pathname === "/api/roster") {
+    await handleRoster(request, response);
+    return;
+  }
+
   if (url.pathname.startsWith("/api/lostark/characters/")) {
-    await handleLostarkCharacterRequest(response, url);
+    await handleArmory(request, response);
     return;
   }
 
@@ -93,20 +99,6 @@ async function handleRaidSheetRequest(response, url) {
   } catch (error) {
     sendJson(response, 502, {
       error: "Failed to fetch Google Sheets data.",
-      detail: error instanceof Error ? error.message : String(error),
-    });
-  }
-}
-
-async function handleLostarkCharacterRequest(response, url) {
-  const characterName = decodeURIComponent(url.pathname.split("/").pop() || "").trim();
-
-  try {
-    const result = await getLostarkCharacterBundle(characterName);
-    sendJson(response, result.status, result.body);
-  } catch (error) {
-    sendJson(response, 502, {
-      error: "Failed to contact Lost Ark OpenAPI.",
       detail: error instanceof Error ? error.message : String(error),
     });
   }

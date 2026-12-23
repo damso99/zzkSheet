@@ -22,6 +22,14 @@ const KNOWN_RAID_TITLES = [
   "\uc77c\uc815\uc5c6\uc74c",
 ];
 
+const PART2_TITLE_ALIASES = new Map([
+  ["고통의마녀세르카", "세르카"],
+  ["죽음의계율자벨가르딘", "벨가르딘"],
+  ["지평의성당", "지평의 성당"],
+  ["세르카", "세르카"],
+  ["벨가르딘", "벨가르딘"],
+]);
+
 export function buildRaidSchedule({ settingRows = [], raidCalendarRows = [], raidCalendarCols = [] } = {}) {
   const settingLookup = parseSettingRows(settingRows);
   const raidBlocks = collectRaidColumnBlocks(raidCalendarCols, raidCalendarRows);
@@ -105,6 +113,7 @@ function parseRaidCalendarRows({ rows = [], raidBlocks = [], raidNameLookup = ne
     const headerRowIndex = blockStartRow - 1;
     const dateScopedBlocksRaw = collectRaidColumnBlocksForDateBlock(rows, headerRowIndex) || raidBlocks;
     const dateScopedBlocks = dateScopedBlocksRaw.map((block) => {
+      if (getCanonicalRaidTitle(block.raidName)) return block;
       const directTitle =
         resolveRaidTitleFromRows({
           raid: {
@@ -174,9 +183,6 @@ function collectRaidsForBlock({
   for (let rowIndex = scanStartRow; rowIndex <= blockEndRow; rowIndex += 1) {
     const row = rows[rowIndex] || [];
     const canonicalRaidTitle = findCanonicalRaidTitleInRow(row, block, raidNameLookup);
-    if (canonicalRaidTitle) {
-      currentParty.titleOverride = canonicalRaidTitle;
-    }
     const header = findRaidHeaderInBlock(row, block, raidNameLookup);
 
     if (header) {
@@ -200,6 +206,10 @@ function collectRaidsForBlock({
       currentParty.titleOverride = canonicalRaidTitle || currentParty.titleOverride || "";
       seenMembers = new Set();
       continue;
+    }
+
+    if (canonicalRaidTitle && currentParty.members.length === 0) {
+      currentParty.titleOverride = canonicalRaidTitle;
     }
 
     const members = extractMembersFromRow(row, block.startCol, block.endCol, settingLookup);
@@ -244,8 +254,8 @@ function resolveRaidTitleFromRows({ raid, raidCalendarRows, raidNameLookup }) {
   for (let rowIndex = startRow; rowIndex <= endRow; rowIndex += 1) {
     const row = raidCalendarRows[rowIndex] || [];
     const block = {
-      endCol: Math.max(row.length - 1, raid.endCol ?? 0),
-      startCol: 0,
+      endCol: raid.endCol ?? row.length - 1,
+      startCol: raid.startCol ?? 0,
     };
 
     const canonicalRaidTitle = findCanonicalRaidTitleInRow(row, block, raidNameLookup);
@@ -253,7 +263,7 @@ function resolveRaidTitleFromRows({ raid, raidCalendarRows, raidNameLookup }) {
       return canonicalRaidTitle;
     }
 
-    for (let columnIndex = 0; columnIndex < row.length; columnIndex += 1) {
+    for (let columnIndex = block.startCol; columnIndex <= block.endCol && columnIndex < row.length; columnIndex += 1) {
       const value = cleanText(row[columnIndex]);
       if (!value) continue;
       if (isNoiseCell(value) || isColorCode(value) || parseSheetDate(value) || parseSheetTime(value)) continue;
@@ -439,7 +449,7 @@ function getCanonicalRaidTitle(value) {
     return "EX아브렐슈드";
   }
 
-  return KNOWN_RAID_TITLES.includes(normalized) ? normalized : "";
+  return normalizePart2Title(normalized) || (KNOWN_RAID_TITLES.includes(normalized) ? normalized : "");
 }
 
 function isSkippedRaidTitle(value) {
@@ -472,8 +482,9 @@ function findRaidHeaderInBlock(row, block, raidNameLookup) {
     if (isNoiseCell(value) || isColorCode(value) || parseSheetDate(value) || parseSheetTime(value)) continue;
 
     const normalized = normalizeKey(value);
-    if (raidNameLookup.has(normalized)) {
-      return normalizeRaidNameToCanonicalRaidName(value);
+    const canonical = getCanonicalRaidTitle(value);
+    if (canonical || raidNameLookup.has(normalized)) {
+      return canonical || normalizeRaidNameToCanonicalRaidName(value);
     }
   }
 
@@ -700,6 +711,14 @@ function normalizeRaidName(value) {
   return cleanText(value).replace(/\s+/g, " ").trim();
 }
 
+function normalizePart2Title(value) {
+  const normalized = normalizeRaidName(value);
+  const suffix = normalized.match(/\s*(?:\(\s*)?((?:(?:동료|파티)(?: 모드)?\s+)?(?:노말|하드|마스터|나이트메어))\s*\)?$/);
+  const title = suffix ? normalized.slice(0, suffix.index) : normalized;
+  const alias = PART2_TITLE_ALIASES.get(title.replace(/[\s,]/g, ""));
+  return alias ? [alias, suffix?.[1]].filter(Boolean).join(" ") : "";
+}
+
 function normalizeRaidNameToCanonicalRaidName(value) {
   const normalized = normalizeRaidName(value);
   if (
@@ -710,7 +729,7 @@ function normalizeRaidNameToCanonicalRaidName(value) {
     return "EX아브렐슈드";
   }
 
-  return normalized;
+  return normalizePart2Title(normalized) || normalized;
 }
 
 function slugify(value) {

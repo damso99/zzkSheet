@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": { "fix/loa-part2-2026-12-23": false } },
   "crons": [
     {
       "path": "/api/cron/discord-weekly",

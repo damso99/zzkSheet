@@ -28,7 +28,7 @@ export default function AuctionBidCalculator() {
           <p className={styles.eyebrow}>쌀산기</p>
           <h2 id="auction-calculator-title">쌀산기</h2>
           <p className={styles.description}>
-            직접사용과 판매 상황을 나눠서, 입찰 적정가와 분배금을 함께 계산합니다.
+            입찰이 있는 콘텐츠의 적정가와 분배금을 계산합니다. 2부 엔드 콘텐츠에는 전리품 경매가 없습니다.
           </p>
         </div>
 

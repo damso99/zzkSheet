@@ -73,65 +73,60 @@ export async function getLostarkCharacterBundle(characterName) {
 
   const encodedName = encodeURIComponent(safeCharacterName);
   const requestPromise = (async () => {
+    const endpoints = Object.entries(CHARACTER_ENDPOINTS);
     const settledEntries = await Promise.allSettled(
-      Object.entries(CHARACTER_ENDPOINTS).map(async ([key, endpoint]) => {
+      endpoints.map(async ([key, endpoint]) => {
         const apiUrl = `${LOSTARK_BASE_URL}/armories/characters/${encodedName}${endpoint ? `/${endpoint}` : ""}`;
-        const { body, response } = await fetchLostarkJson(apiUrl, lostarkApiKey);
+        const { body, response, validJson } = await fetchLostarkJson(apiUrl, lostarkApiKey);
 
-        return {
-          key,
-          body,
-          ok: response.ok,
-          status: response.status,
-          statusText: response.statusText,
-        };
+        if (!response.ok) {
+          return { error: { status: response.status, statusText: response.statusText, detail: validJson ? body : null } };
+        }
+
+        if (!validJson || !isValidArmorySection(key, body)) {
+          return { error: { status: 502, detail: "Unexpected Lost Ark OpenAPI response." } };
+        }
+
+        return { body };
       }),
     );
 
     const armory = {};
     const errors = {};
 
-    for (const entry of settledEntries) {
+    for (const [index, entry] of settledEntries.entries()) {
+      // A network error belongs to its endpoint, even if fetch never returned.
+      const [key] = endpoints[index];
       if (entry.status === "rejected") {
-        errors.unknown = {
-          status: 502,
-          detail: entry.reason instanceof Error ? entry.reason.message : String(entry.reason),
-        };
+        errors[key] = { status: 502, detail: "Failed to contact Lost Ark OpenAPI." };
         continue;
       }
-
-      const result = entry.value;
-      if (result.ok) {
-        armory[result.key] = result.body;
-      } else {
-        errors[result.key] = {
-          status: result.status,
-          statusText: result.statusText,
-          detail: result.body,
-        };
-      }
+      if (entry.value.error) errors[key] = entry.value.error;
+      else armory[key] = entry.value.body;
     }
 
-    if (!armory.profile && errors.profile) {
+    if (!isProfile(armory.profile) && !isProfile(armory.summary?.ArmoryProfile)) {
+      const explicitlyMissing = armory.profile === null && (armory.summary === null || armory.summary?.ArmoryProfile === null);
       return {
-        status: errors.profile.status || 502,
+        status: errors.profile?.status || (explicitlyMissing ? 404 : 502),
         body: {
-          error: "Lost Ark OpenAPI profile request failed.",
-          detail: errors.profile.detail,
+          error: explicitlyMissing ? "Lost Ark character not found." : "Lost Ark OpenAPI profile request failed.",
+          detail: errors.profile?.detail,
           errors,
         },
       };
     }
 
+    const complete = Object.keys(errors).length === 0;
     const body = {
       characterName: safeCharacterName,
       fetchedAt: new Date().toISOString(),
       armory,
       errors,
-      cache: { hit: false, ttlMs: CACHE_TTL_MS },
+      cache: { hit: false, ttlMs: complete ? CACHE_TTL_MS : 0 },
     };
 
-    characterCache.set(cacheKey, {
+    if (complete) characterCache.set(cacheKey, {
       createdAt: Date.now(),
       body,
     });
@@ -150,6 +145,26 @@ export async function getLostarkCharacterBundle(characterName) {
   }
 }
 
+const ARRAY_SECTIONS = new Set(["equipment", "avatars", "combatSkills"]);
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isProfile(value) {
+  return isRecord(value) && typeof value.CharacterName === "string" && Boolean(value.CharacterName.trim());
+}
+
+function isValidArmorySection(key, value) {
+  // A valid JSON null represents an absent optional section; an empty HTTP
+  // body or an HTML error document is not a successful empty response.
+  if (value === null) return true;
+  if (key === "profile") return isProfile(value);
+  if (key === "summary") return isRecord(value) && Object.hasOwn(value, "ArmoryProfile") &&
+    (value.ArmoryProfile === null || isProfile(value.ArmoryProfile));
+  return ARRAY_SECTIONS.has(key) ? Array.isArray(value) && value.every(isRecord) : isRecord(value);
+}
+
 export async function fetchLostarkJson(apiUrl, lostarkApiKey) {
   const response = await fetch(apiUrl, {
     headers: {
@@ -160,8 +175,8 @@ export async function fetchLostarkJson(apiUrl, lostarkApiKey) {
   const text = await response.text();
 
   try {
-    return { body: text ? JSON.parse(text) : null, response };
+    return { body: JSON.parse(text), response, validJson: true };
   } catch {
-    return { body: text, response };
+    return { body: null, response, validJson: false };
   }
 }
