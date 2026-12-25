@@ -163,8 +163,9 @@ function isValidArmorySection(key, value) {
   return ARRAY_SECTIONS.has(key) ? Array.isArray(value) && value.every(isRecord) : isRecord(value);
 }
 
-export async function fetchLostarkJson(apiUrl, lostarkApiKey) {
+export async function fetchLostarkJson(apiUrl, lostarkApiKey, signal) {
   const response = await fetch(apiUrl, {
+    signal,
     headers: {
       accept: "application/json",
       authorization: `bearer ${lostarkApiKey}`,

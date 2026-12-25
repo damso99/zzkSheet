@@ -28,12 +28,13 @@ test("only confirmed 2부 modes, no legacy or impossible tier; keys survive row 
   assert.equal(parsed.find(o => o.raidName === "벨가르딘" && o.mode === "파티").bonusCost, null);
 });
 
-test("recommendation limits to two distinct raids and checks both thresholds", () => {
+test("recommendation limits to two distinct raids and checks combat power only", () => {
   const parsed = parsePart2GoldOptions(makeData(fixture));
   const resolved = (mode) => getOptimalRaidSelection(character, parsed, mode).map(id => parsed.find(x => x.id === id));
   assert.deepEqual(resolved("total").map(o => [o.raidName, o.mode]), [["벨가르딘", "동료"], ["세르카", "파티"]]);
   assert.deepEqual(resolved("tradable").map(o => [o.raidName, o.mode]), [["벨가르딘", "파티"], ["세르카", "파티"]]);
-  assert.deepEqual(getOptimalRaidSelection({levelValue: 1600, combatPower: 9000}, parsed), ["", ""]);
+  assert.deepEqual(getOptimalRaidSelection({levelValue: 1600, combatPower: 1499}, parsed), ["", ""]);
+  assert.deepEqual(getOptimalRaidSelection({levelValue: null, combatPower: 1800}, parsed), getOptimalRaidSelection(character, parsed));
 });
 
 test("unknown power can be manually estimated but never confirmed or auto-selected", () => {
@@ -127,4 +128,27 @@ test("public OpenAPI v11 fields keep character details working without removed e
   assert.equal(normalized.arkPassive.styles[0].learned, true);
   assert.equal(normalized.arkPassive.sections[0].value, "80");
   assert.equal(normalized.arkPassive.isArkPassive, null);
+});
+
+test("power-only recommendations match all 11 sheet bands without requiring item level", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const raw = JSON.parse(await readFile(new URL("../src/part2/endContentGold.json", import.meta.url), "utf8"));
+  const rows = parsePart2GoldOptions(raw);
+  const bands = [[1000, 30000], [1250, 60000], [2000, 70000], [2350, 80000], [2650, 82000],
+    [3400, 92000], [3900, 100000], [4400, 100000], [5700, 112000], [6900, 126000], [8800, 139000]];
+  for (const [combatPower, amount] of bands) {
+    const options = getOptimalRaidSelection({levelValue: null, combatPower}, rows)
+      .filter(Boolean).map(id => rows.find(row => row.id === id));
+    assert.equal(options.reduce((sum, row) => sum + row.totalGold, 0), amount, String(combatPower));
+    assert.equal(new Set(options.map(row => row.raidName)).size, options.length);
+  }
+  const result = getOptimalRaidSelection({levelValue: 1715, combatPower: 3400}, rows);
+  assert.equal(result.filter(Boolean).reduce((sum, id) => sum + rows.find(row => row.id === id).totalGold, 0), 92000);
+  const tie = getOptimalRaidSelection({combatPower: 4400}, rows)
+    .map(id => rows.find(row => row.id === id));
+  assert.equal(tie.reduce((sum, row) => sum + row.tradableGold, 0), 50000);
+  assert.deepEqual(getOptimalRaidSelection({levelValue: 1790, combatPower: null}, rows), ["", ""]);
+  assert.equal(parseRosterCharacters([{CharacterName: "자료 없음", CombatPower: 3400}])[0].levelValue, null);
+  const [unverified] = parsePart2GoldOptions(makeData([row("세르카", {minCombatPower: null})]));
+  assert.equal(canSelectOption({combatPower: 8800}, unverified), false);
 });

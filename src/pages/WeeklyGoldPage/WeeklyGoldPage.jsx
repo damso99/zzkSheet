@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./WeeklyGoldPage.module.css";
 import endContentData from "../../part2/endContentGold.json";
 import { DESIGNATED_GOLD_CHARACTER_COUNT, MAX_END_GOLD_RUNS } from "../../part2/goldPolicy.js";
-import { canSelectOption, classifyEntry, cleanText, getOptimalRaidSelection, parsePart2GoldOptions, parseRosterCharacters } from "./part2GoldOptions.js";
+import { canSelectOption, classifyEntry, cleanText, compareGoldOptions, getOptimalRaidSelection, parsePart2GoldOptions, parseRosterCharacters } from "./part2GoldOptions.js";
 
 const MAX_GOLD_CHARACTERS = DESIGNATED_GOLD_CHARACTER_COUNT;
 const MAX_RAIDS_PER_CHARACTER = MAX_END_GOLD_RUNS;
 const raidGoldOptions = parsePart2GoldOptions(endContentData);
-const canUseGoldOptions = raidGoldOptions.some((item) => item.totalGold > 0 && Number.isFinite(item.minLevel));
+const canUseGoldOptions = raidGoldOptions.some((item) => item.totalGold > 0 && Number.isFinite(item.minCombatPower));
 
 export default function WeeklyGoldPage() {
   const [searchKeyword, setSearchKeyword] = useState("");
@@ -19,6 +19,27 @@ export default function WeeklyGoldPage() {
   const [rosterError, setRosterError] = useState("");
   const [selectionMessage, setSelectionMessage] = useState("");
   const [searchedName, setSearchedName] = useState("");
+  const powerRequests = useRef(new Map());
+
+  // Siblings currently omits CombatPower. Fetch only the selected characters,
+  // and reuse an existing request if an extra card is deselected and reselected.
+  function loadSelectedPowers(characters, requests) {
+    for (const character of characters) {
+      if (character.combatPower !== null || requests.has(character.id)) continue;
+      requests.set(character.id, true);
+      const query = new URLSearchParams({ name: character.characterName, view: "power" });
+      fetch(`/api/roster?${query}`).then(async response => response.ok ? response.json() : null)
+        .catch(() => null).then(profile => {
+          if (powerRequests.current !== requests) return;
+          setRosterCharacters(current => current.map(item => {
+            if (item.id !== character.id) return item;
+            const received = Number.isFinite(profile?.combatPower) && profile.combatPower > 0 &&
+              (!item.serverName || item.serverName === profile.serverName);
+            return { ...item, combatPower: received ? profile.combatPower : item.combatPower, powerChecked: true };
+          }));
+        });
+    }
+  }
 
   const selectedCharacters = useMemo(
     () => selectedCharacterIds.map((id) => rosterCharacters.find((character) => character.id === id)).filter(Boolean),
@@ -26,11 +47,12 @@ export default function WeeklyGoldPage() {
   );
 
   useEffect(() => {
+    loadSelectedPowers(selectedCharacters, powerRequests.current);
     if (!selectedCharacters.length || !raidGoldOptions.length) return;
     setSelections((current) => {
       const next = { ...current };
       selectedCharacters.forEach((character) => {
-        if (!Array.isArray(next[character.id])) next[character.id] = getOptimalRaidSelection(character, raidGoldOptions, "total");
+        if (Number.isFinite(character.combatPower) && !Array.isArray(next[character.id])) next[character.id] = getOptimalRaidSelection(character, raidGoldOptions, "total");
       });
       return next;
     });
@@ -43,7 +65,7 @@ export default function WeeklyGoldPage() {
       const bonusChecked = bonusSelections[character.id] || Array(MAX_RAIDS_PER_CHARACTER).fill(false);
       totals[character.id] = selected.reduce((sum, raidId, slotIndex) => {
         const option = raidGoldOptions.find((item) => item.id === raidId);
-        if (!option) return sum;
+        if (!canSelectOption(character, option)) return sum;
         return {
           tradable: sum.tradable + option.tradableGold,
           bound: sum.bound + option.boundGold,
@@ -97,12 +119,14 @@ export default function WeeklyGoldPage() {
       if (!response.ok) throw new Error(payload?.error || payload?.detail || "원정대 정보를 불러오지 못했습니다.");
       const characters = parseRosterCharacters(payload?.characters);
       if (!characters.length) throw new Error("원정대 캐릭터를 찾지 못했습니다.");
+      powerRequests.current = new Map();
       setRosterCharacters(characters);
       setSearchedName(name);
       setSelectedCharacterIds(characters.slice(0, MAX_GOLD_CHARACTERS).map((character) => character.id));
       setSelections({});
       setBonusSelections({});
     } catch (error) {
+      powerRequests.current = new Map();
       setRosterCharacters([]);
       setSelectedCharacterIds([]);
       setSelections({});
@@ -173,8 +197,7 @@ export default function WeeklyGoldPage() {
       const bestDifficulty = raidGoldOptions
         .filter((option) => option.raidName === raidName && canSelectOption(character, option))
         .sort((a, b) => Number(classifyEntry(character, b) === "eligible") -
-          Number(classifyEntry(character, a) === "eligible") || b.totalGold - a.totalGold ||
-          b.minLevel - a.minLevel || a.id.localeCompare(b.id, "ko"))[0];
+          Number(classifyEntry(character, a) === "eligible") || compareGoldOptions(a, b))[0];
       next[slotIndex] = bestDifficulty?.id || "";
       return { ...current, [characterId]: next };
     });
@@ -214,7 +237,7 @@ export default function WeeklyGoldPage() {
       <label key={character.id} className={`${styles.rosterCharacter} ${checked ? styles.rosterCharacterSelected : ""} ${selectionLocked ? styles.rosterCharacterLocked : ""}`}>
         <input type="checkbox" checked={checked} onChange={() => toggleGoldCharacter(character.id)} />
         <span className={styles.rosterCheck}>{checked ? "✓" : ""}</span>
-        <span className={styles.rosterCharacterInfo}><strong>{character.characterName}</strong><small>{character.className || "-"} · Lv. {character.level}</small></span>
+        <span className={styles.rosterCharacterInfo}><strong>{character.characterName}</strong><small>{character.className || "-"} · Lv. {character.level || "-"}</small></span>
       </label>
     );
   }
@@ -231,7 +254,7 @@ export default function WeeklyGoldPage() {
             <p className={styles.eyebrow}>LostArk Weekly Planner</p>
             <h1>Stick Over Flow</h1>
             <div className={styles.metaLine}>
-              <span>2부 · 12/23 규칙</span>
+              <span>2부 · 다음 업데이트 예정 기준</span>
               <span>{canUseGoldOptions ? "공식 보상표" : "보상표 확인 전"}</span>
             </div>
           </div>
@@ -249,7 +272,7 @@ export default function WeeklyGoldPage() {
             <input type="text" value={searchKeyword} onChange={(event) => setSearchKeyword(event.target.value)} placeholder="캐릭터명을 직접 입력하세요" autoComplete="off" disabled={isRosterLoading} />
           </label>
           <button className={styles.searchButton} type="submit" disabled={isRosterLoading || !cleanText(searchKeyword)}>{isRosterLoading ? "조회 중" : "원정대 조회"}</button>
-          <span className={styles.searchHint}>공식 2부 데이터만 사용합니다. 입장 전투력을 확인할 수 없는 난이도는 수동 비교만 가능해요.</span>
+          <span className={styles.searchHint}>다음 업데이트 예정 기준으로 레이드 입장 전투력만 비교합니다. 동료 모드 해금은 게임에서 확인하세요.</span>
         </form>
 
         <section className={styles.summaryGrid} aria-label="주간 골드 요약">
@@ -282,7 +305,7 @@ export default function WeeklyGoldPage() {
         ) : null}
 
         {!canUseGoldOptions ? <StatePanel message="2부 입장 조건·보상표 확인 전입니다. 이전 시즌의 골드 수치로 대신 계산하지 않아요." /> : null}
-        {canUseGoldOptions && raidGoldOptions.some((option) => option.totalGold === null || option.minLevel === null) ?
+        {canUseGoldOptions && raidGoldOptions.some((option) => option.totalGold === null || option.minCombatPower === null) ?
           <StatePanel message="확인되지 않은 일부 난이도는 골드 계산 대상에서 제외됩니다." /> : null}
 
         {selectedCharacters.length > 0 && canUseGoldOptions ? (
@@ -291,7 +314,8 @@ export default function WeeklyGoldPage() {
               {selectedCharacters.map((character) => {
                 const selected = selections[character.id] || Array(MAX_RAIDS_PER_CHARACTER).fill("");
                 const bonusChecked = bonusSelections[character.id] || Array(MAX_RAIDS_PER_CHARACTER).fill(false);
-                const availableOptions = raidGoldOptions.filter((option) => canSelectOption(character, option));
+                const isPowerPending = character.combatPower === null && !character.powerChecked;
+                const availableOptions = isPowerPending ? [] : raidGoldOptions.filter((option) => canSelectOption(character, option));
                 const availableRaidNames = getAvailableRaidNames(availableOptions);
                 const totals = characterTotals[character.id] || { tradable: 0, bound: 0, bonusCost: 0, total: 0 };
                 return (
@@ -299,7 +323,7 @@ export default function WeeklyGoldPage() {
                     <header className={styles.characterHeader}>
                       <div>
                         <div className={styles.characterTitleLine}><h3>{character.characterName}</h3>{character.className ? <span className={styles.classBadge}>{character.className}</span> : null}</div>
-                        <div className={styles.characterMeta}><span>Lv. {character.level}</span>{character.serverName ? <span>{character.serverName}</span> : null}</div>
+                        <div className={styles.characterMeta}><span>Lv. {character.level || "-"}</span><span>전투력 {character.combatPower?.toLocaleString("ko-KR") ?? (character.powerChecked ? "미확인 · 수동 비교" : "조회 중")}</span>{character.serverName ? <span>{character.serverName}</span> : null}</div>
                       </div>
                       <div className={styles.characterGoldBreakdown}>
                         <span><small>유통</small><strong>{formatGold(totals.tradable)}</strong></span>
@@ -311,25 +335,25 @@ export default function WeeklyGoldPage() {
 
                     <div className={styles.raidSlots}>
                       {Array.from({ length: MAX_RAIDS_PER_CHARACTER }, (_, slotIndex) => {
-                        const currentOption = raidGoldOptions.find((option) => option.id === selected[slotIndex]);
+                        const currentOption = availableOptions.find((option) => option.id === selected[slotIndex]);
                         const selectedRaidNames = selected.filter((_, index) => index !== slotIndex).map((id) => raidGoldOptions.find((option) => option.id === id)?.raidName).filter(Boolean);
-                        const difficultyOptions = currentOption ? availableOptions.filter((option) => option.raidName === currentOption.raidName).sort((a, b) => b.minLevel - a.minLevel) : [];
+                        const difficultyOptions = currentOption ? availableOptions.filter((option) => option.raidName === currentOption.raidName).sort((a, b) => b.minCombatPower - a.minCombatPower || compareGoldOptions(a, b)) : [];
                         const canCheckBonus = Boolean(currentOption && currentOption.bonusCost > 0);
                         return (
                           <div key={`${character.id}-${slotIndex}`} className={styles.raidSlot}>
                             <div className={styles.raidSelectPair}>
                               <label className={styles.selectField}>
                                 <span>레이드</span>
-                                <select value={currentOption?.raidName || ""} onChange={(event) => handleRaidNameChange(character, slotIndex, event.target.value)} disabled={!canUseGoldOptions}>
+                                <select value={currentOption?.raidName || ""} onChange={(event) => handleRaidNameChange(character, slotIndex, event.target.value)} disabled={!canUseGoldOptions || isPowerPending}>
                                   <option value="">선택 안 함</option>
                                   {availableRaidNames.map((raidName) => <option key={raidName} value={raidName} disabled={selectedRaidNames.includes(raidName)}>{raidName}</option>)}
                                 </select>
                               </label>
                               <label className={styles.selectField}>
                                 <span>난이도</span>
-                                <select value={selected[slotIndex] || ""} onChange={(event) => handleDifficultyChange(character.id, slotIndex, event.target.value)} disabled={!canUseGoldOptions || !currentOption}>
+                                <select value={currentOption?.id || ""} onChange={(event) => handleDifficultyChange(character.id, slotIndex, event.target.value)} disabled={!canUseGoldOptions || !currentOption}>
                                   {!currentOption ? <option value="">레이드 먼저 선택</option> : null}
-                                  {difficultyOptions.map((option) => <option key={option.id} value={option.id}>{option.mode} {option.difficulty} · {formatGold(option.totalGold)} G{classifyEntry(character, option) === "unknown" ? " · 입장 조건 미확인" : ""}</option>)}
+                                  {difficultyOptions.map((option) => <option key={option.id} value={option.id}>{option.mode} {option.difficulty} · {formatGold(option.totalGold)} G{classifyEntry(character, option) === "unknown" ? " · 전투력 미확인" : ""}</option>)}
                                 </select>
                               </label>
                             </div>

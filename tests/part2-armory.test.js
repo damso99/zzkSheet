@@ -72,3 +72,26 @@ test("armory and roster distinguish temporary invalid data from empty results", 
   phase = "missing";
   assert.equal((await invoke(armory, path + "5")).status, 404);
 });
+
+test("selected roster profile resolves only verified combat power; fallbacks are not cached", async t => {
+  const previous = process.env.LOSTARK_API_KEY;
+  process.env.LOSTARK_API_KEY = "fixture";
+  t.after(() => {
+    if (previous === undefined) delete process.env.LOSTARK_API_KEY;
+    else process.env.LOSTARK_API_KEY = previous;
+  });
+  let count = 0;
+  t.mock.method(globalThis, "fetch", async url => {
+    count++;
+    assert.match(url, /\/armories\/characters\/PowerFixture\/profiles$/);
+    if (count === 1) return Response.json(null, { status: 429 });
+    return Response.json({ CharacterName: "PowerFixture", ServerName: "테스트", CombatPower: "3,400.50" });
+  });
+  const path = "/api/roster?name=PowerFixture&view=power";
+  assert.equal((await invoke(roster, path)).body.combatPower, null);
+  const [one,two] = await Promise.all([invoke(roster,path), invoke(roster,path)]);
+  assert.equal(count, 2);
+  assert.deepEqual(two.body, one.body);
+  assert.deepEqual(one.body, {characterName:"PowerFixture", serverName:"테스트", combatPower:3400.5});
+  assert.equal(one.headers["cache-control"], "no-store");
+});

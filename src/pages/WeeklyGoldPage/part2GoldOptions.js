@@ -34,7 +34,7 @@ export function parseRosterCharacters(characters) {
     const serverName = cleanText(character?.ServerName);
     const level = cleanText(character?.ItemAvgLevel || character?.ItemMaxLevel);
     const levelValue = parseOptionalNumber(level);
-    if (!characterName || levelValue === null) continue;
+    if (!characterName) continue;
     const id = JSON.stringify([serverName, characterName]);
     // Do not infer combat power from item level. Only consume it if returned.
     const combatPower = parseOptionalNumber(character?.CombatPower);
@@ -42,9 +42,9 @@ export function parseRosterCharacters(characters) {
       combatPower: combatPower > 0 ? combatPower : null,
       className: cleanText(character?.CharacterClassName) };
     const previous = seen.get(id);
-    if (!previous || entry.levelValue > previous.levelValue) seen.set(id, entry);
+    if (!previous || (entry.levelValue ?? -1) > (previous.levelValue ?? -1)) seen.set(id, entry);
   }
-  return [...seen.values()].sort((a, b) => b.levelValue - a.levelValue ||
+  return [...seen.values()].sort((a, b) => (b.levelValue ?? -1) - (a.levelValue ?? -1) ||
     a.characterName.localeCompare(b.characterName, "ko") || a.serverName.localeCompare(b.serverName, "ko"));
 }
 
@@ -77,22 +77,22 @@ export function parsePart2GoldOptions(dataset) {
 }
 
 export function classifyEntry(character, option) {
-  if (!option || option.minLevel === null || !Number.isFinite(character?.levelValue)) return "unknown";
-  if (character.levelValue < option.minLevel) return "ineligible";
-  if (option.minCombatPower === null || !Number.isFinite(character.combatPower)) return "unknown";
+  if (!Number.isFinite(option?.minCombatPower) || !Number.isFinite(character?.combatPower)) return "unknown";
   return character.combatPower >= option.minCombatPower ? "eligible" : "ineligible";
 }
 export function canSelectOption(character, option) {
-  return option?.totalGold > 0 && Number.isFinite(option?.minLevel) &&
+  return option?.totalGold > 0 && Number.isFinite(option.minCombatPower) &&
     classifyEntry(character, option) !== "ineligible";
 }
+export function compareGoldOptions(a, b, metric = "total") {
+  return (metric === "tradable" ? b.tradableGold - a.tradableGold : b.totalGold - a.totalGold) ||
+    (metric === "tradable" ? b.totalGold - a.totalGold : b.tradableGold - a.tradableGold) ||
+    b.minCombatPower - a.minCombatPower || a.id.localeCompare(b.id, "ko");
+}
 export function getOptimalRaidSelection(character, options, metric = "total") {
-  const score = (row) => metric === "tradable" ? row.tradableGold : row.totalGold;
   const byRaid = new Map();
   const sorted = options.filter((option) => canSelectOption(character, option) &&
-    classifyEntry(character, option) === "eligible").sort((a, b) =>
-      score(b) - score(a) || b.totalGold - a.totalGold || b.minLevel - a.minLevel ||
-      a.id.localeCompare(b.id, "ko"));
+    classifyEntry(character, option) === "eligible").sort((a, b) => compareGoldOptions(a, b, metric));
   for (const row of sorted) if (!byRaid.has(row.raidName)) byRaid.set(row.raidName, row.id);
   const selection = [...byRaid.values()].slice(0, MAX_END_GOLD_RUNS);
   while (selection.length < MAX_END_GOLD_RUNS) selection.push("");
